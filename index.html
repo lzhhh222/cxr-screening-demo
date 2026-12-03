@@ -1,0 +1,1164 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>肺炎胸片辅助筛查系统 · 课程演示</title>
+<meta name="description" content="基于迁移学习的肺炎胸片辅助筛查系统前端演示：上传胸片，查看预处理、概率与 Grad-CAM 热力图。仅用于课程演示，不作为诊断依据。">
+<style>
+/* ============ 基础 ============ */
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:#F6F9FA;color:#16324A;
+  font-family:"Microsoft YaHei","PingFang SC","Hiragino Sans GB","Noto Sans SC",system-ui,-apple-system,"Segoe UI",sans-serif;
+  -webkit-font-smoothing:antialiased;line-height:1.6;
+}
+a{color:inherit;text-decoration:none}
+button{font:inherit;color:inherit;cursor:pointer}
+img{max-width:100%}
+.wrap{max-width:1180px;margin:0 auto;padding-left:28px;padding-right:28px}
+section[id]{scroll-margin-top:84px}
+.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+
+/* ============ 顶栏 ============ */
+.topbar{
+  position:sticky;top:0;z-index:50;
+  background:rgba(246,249,250,.92);backdrop-filter:blur(12px);
+  border-bottom:1px solid #DCE6EB;
+}
+.topbar .wrap{height:66px;display:flex;align-items:center;gap:26px}
+.brand{display:flex;align-items:center;gap:11px}
+.mark{
+  width:35px;height:35px;border-radius:9px;background:#16324A;color:#fff;
+  display:grid;place-items:center;font:700 11px/1 ui-monospace,monospace;letter-spacing:.06em;
+}
+.brand b{display:block;font-size:15px;letter-spacing:.02em;line-height:1.2}
+.brand i{display:block;font-size:9.5px;font-style:normal;color:#7A8C99;letter-spacing:.14em;text-transform:uppercase;margin-top:3px}
+nav{margin-left:auto;display:flex;gap:24px;font-size:13.5px;color:#5A6B78}
+nav a{position:relative;padding:4px 0}
+nav a:hover{color:#16324A}
+nav a::after{content:"";position:absolute;left:0;right:0;bottom:-2px;height:1px;background:#1B6F8C;transform:scaleX(0);transition:transform .2s}
+nav a:hover::after{transform:scaleX(1)}
+.badge{font-size:11.5px;color:#B54A36;border:1px solid #E8C6BD;background:#FBF0ED;padding:5px 10px;border-radius:999px;white-space:nowrap}
+
+/* ============ Hero ============ */
+.hero{padding-top:68px;padding-bottom:52px;display:grid;grid-template-columns:1.12fr .88fr;gap:56px;align-items:center}
+.eyebrow{font-size:11.5px;letter-spacing:.16em;color:#1B6F8C;font-weight:700;margin:0}
+h1{font-size:clamp(34px,4.4vw,56px);line-height:1.08;letter-spacing:-.02em;margin:16px 0 0;font-weight:800}
+h1 em{font-style:normal;color:#1B6F8C}
+.kicker{margin:14px 0 0;font-size:12.5px;color:#7A8C99;letter-spacing:.06em}
+.lead{margin:16px 0 0;font-size:15.5px;line-height:1.85;color:#42566A;max-width:520px}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin-top:20px}
+.chip{font-size:11.5px;padding:5px 10px;border:1px solid #C9D7DF;border-radius:999px;color:#31505F;background:#fff}
+.cta{display:flex;gap:10px;margin-top:28px;flex-wrap:wrap}
+.btn{
+  display:inline-flex;align-items:center;justify-content:center;gap:8px;
+  padding:12px 20px;border-radius:10px;font-size:14px;font-weight:600;
+  border:1px solid transparent;transition:.18s;white-space:nowrap;
+}
+.btn.primary{background:#16324A;color:#fff;border-color:#16324A}
+.btn.primary:hover{background:#1B6F8C;border-color:#1B6F8C}
+.btn.primary:disabled{background:#B9C7D0;border-color:#B9C7D0;cursor:not-allowed}
+.btn.ghost{background:transparent;border-color:#C9D7DF;color:#16324A}
+.btn.ghost:hover{border-color:#1B6F8C;color:#1B6F8C}
+.btn.ghost:disabled{color:#9FB0BB;border-color:#E1EAEF;cursor:not-allowed}
+
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:#DCE6EB;border:1px solid #DCE6EB;border-radius:16px;overflow:hidden}
+.stat{background:#fff;padding:22px 20px 18px}
+.stat b{display:block;font-size:32px;line-height:1.05;letter-spacing:-.02em;font-weight:800;font-variant-numeric:tabular-nums}
+.stat b span{font-size:16px;font-weight:700;margin-left:2px}
+.stat p{font-size:11.5px;color:#5A6B78;line-height:1.6;margin:8px 0 0}
+.stat i{display:block;font-size:9.5px;color:#9AAEBA;font-style:normal;letter-spacing:.1em;margin-top:8px}
+
+/* ============ 区块通用 ============ */
+.block{padding-top:56px;padding-bottom:56px}
+.block+.block{border-top:1px solid #E3EBEF}
+.sec-head{display:flex;align-items:flex-end;justify-content:space-between;gap:28px;margin-bottom:26px}
+.sec-idx{font:700 11px/1 ui-monospace,monospace;color:#1B6F8C;letter-spacing:.14em;margin:0 0 10px}
+h2{font-size:clamp(23px,2.7vw,33px);line-height:1.2;letter-spacing:-.01em;margin:0;font-weight:800}
+.sec-sub{color:#5A6B78;font-size:13.5px;line-height:1.75;max-width:400px;margin:0}
+
+/* ============ 工作台 ============ */
+.bench{display:grid;grid-template-columns:284px minmax(0,1fr) 338px;gap:14px;align-items:stretch}
+.panel{background:#fff;border:1px solid #D8E3E9;border-radius:16px;padding:15px;display:flex;flex-direction:column;min-width:0}
+.panel-head{display:flex;align-items:center;gap:9px;margin-bottom:12px;min-height:24px}
+.panel-head .idx{font:700 10.5px/1 ui-monospace,monospace;color:#9AAEBA}
+.panel-head h3{font-size:14.5px;margin:0;font-weight:700;letter-spacing:.01em}
+.mini{margin-left:auto;font-size:9.5px;color:#B54A36;border:1px solid #E8C6BD;background:#FBF0ED;padding:2px 7px;border-radius:999px;letter-spacing:.04em}
+
+/* 输入 */
+.drop{
+  display:block;text-align:center;border:1.5px dashed #BFD0D9;border-radius:12px;
+  background:#F8FBFC;padding:24px 14px;cursor:pointer;transition:.2s;
+}
+.drop:hover,.drop.over{border-color:#1B6F8C;background:#F0F7F9}
+.drop svg{display:block;margin:0 auto}
+.drop b{display:block;font-size:13px;margin-top:9px;font-weight:600}
+.drop span{display:block;font-size:10.5px;color:#7A8C99;margin-top:4px}
+.samples{display:grid;gap:7px;margin-top:11px}
+.sample{
+  display:flex;align-items:center;gap:9px;text-align:left;
+  border:1px solid #DCE6EB;background:#fff;border-radius:10px;padding:8px 10px;transition:.18s;
+}
+.sample:hover{border-color:#1B6F8C;background:#F8FBFC}
+.sample .dot{width:8px;height:8px;border-radius:50%;background:#3E93AB;flex:none}
+.sample.op .dot{background:#B54A36}
+.sample b{display:block;font-size:12px;font-weight:600;line-height:1.3}
+.sample small{display:block;font-size:10px;color:#8A9BA7;margin-top:2px}
+.sample.is-on{border-color:#1B6F8C;box-shadow:inset 0 0 0 1px #1B6F8C}
+.filemeta{margin:12px 0 0;font-size:10.5px;color:#8A9BA7;line-height:1.6;word-break:break-all}
+.tip{margin:12px 0 0;padding-top:12px;border-top:1px dashed #E1EAEF;font-size:10.5px;color:#8A9BA7;line-height:1.7}
+.tip b{color:#42566A;font-weight:600}
+.run-info{margin:auto 0 0;padding:12px 0 0;border-top:1px dashed #E1EAEF}
+.run-info div{display:flex;justify-content:space-between;gap:10px;font-size:10.5px;padding:4px 0}
+.run-info dt{color:#9AAEBA}
+.run-info dd{margin:0;color:#5A6B78;font-variant-numeric:tabular-nums}
+
+/* 视图 */
+.tabs{margin-left:auto;display:flex;gap:3px;background:#F1F6F8;border:1px solid #E1EAEF;border-radius:8px;padding:3px}
+.tab{border:0;background:transparent;font-size:11.5px;color:#6B7F8C;padding:4px 9px;border-radius:6px;transition:.16s}
+.tab.is-on{background:#fff;color:#16324A;box-shadow:0 1px 2px rgba(22,50,74,.08);font-weight:600}
+.stage{position:relative;aspect-ratio:1/1;background:#080B0F;border-radius:12px;overflow:hidden;border:1px solid #0D1418;flex:1}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#hm{opacity:0;transition:opacity .3s}
+.scan{position:absolute;left:0;right:0;top:0;height:2px;opacity:0;background:linear-gradient(90deg,transparent,#5BD1E6,transparent);box-shadow:0 0 18px #5BD1E6;z-index:3}
+.stage.is-running .scan{opacity:1;animation:scan 1.15s linear infinite}
+@keyframes scan{0%{top:0}100%{top:100%}}
+.empty{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;color:#5E7180;z-index:2}
+.empty svg{opacity:.85}
+.empty p{margin:0;font-size:12px;letter-spacing:.14em}
+.empty span{font-size:10.5px;color:#4A6070;letter-spacing:.04em}
+.empty.hide{display:none}
+.stage-tag.hide{display:none}
+.stage-tag{
+  position:absolute;left:10px;bottom:10px;z-index:4;
+  font:600 9.5px/1 ui-monospace,monospace;letter-spacing:.08em;color:#C7D6E0;
+  background:rgba(8,11,15,.55);border:1px solid rgba(199,214,224,.25);padding:4px 7px;border-radius:5px;
+  max-width:70%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+}
+.stage-foot{display:flex;align-items:center;gap:14px;margin-top:10px}
+.alpha{display:flex;align-items:center;gap:8px;font-size:10.5px;color:#7A8C99;flex:1}
+.alpha input{flex:1;min-width:60px}
+input[type=range]{-webkit-appearance:none;appearance:none;height:4px;border-radius:99px;background:#DCE6EB;outline:none}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:13px;height:13px;border-radius:50%;background:#1B6F8C;border:2px solid #fff;box-shadow:0 0 0 1px #1B6F8C;cursor:pointer}
+input[type=range]::-moz-range-thumb{width:11px;height:11px;border:2px solid #fff;border-radius:50%;background:#1B6F8C;cursor:pointer}
+.meta{font:10.5px/1 ui-monospace,monospace;color:#9AAEBA;white-space:nowrap}
+
+/* 结果 */
+.prob{display:flex;align-items:baseline;gap:8px;margin:2px 0 0}
+#prob.idle{font-size:30px;letter-spacing:.12em;color:#B9C7D0}
+.prob-num{font-size:52px;font-weight:800;letter-spacing:-.04em;line-height:1;font-variant-numeric:tabular-nums}
+.prob-pct{font-size:13px;color:#8A9BA7;font-variant-numeric:tabular-nums}
+.prob-label{font-size:9.5px;letter-spacing:.16em;color:#9AAEBA;margin:6px 0 0}
+.gauge{position:relative;height:8px;background:#EDF3F6;border-radius:99px;margin:16px 0 4px}
+.gauge-fill{height:100%;width:0;border-radius:99px;background:#1B6F8C;transition:width .8s cubic-bezier(.2,.8,.2,1),background .3s}
+.gauge-mark{position:absolute;top:-4px;width:2px;height:16px;background:#16324A;border-radius:2px;left:45%;transition:left .2s}
+.scale{display:flex;justify-content:space-between;font:9.5px/1 ui-monospace,monospace;color:#A3B4BF}
+.verdict{margin-top:14px;padding:11px 13px;border-left:3px solid #1B6F8C;background:#F4F8FA;border-radius:0 8px 8px 0}
+.verdict b{display:block;font-size:14.5px;line-height:1.4}
+.verdict span{display:block;font-size:11.5px;color:#5A6B78;line-height:1.65;margin-top:3px}
+.verdict.high{border-color:#B54A36;background:#FBF1EE}
+.verdict.mid{border-color:#B7791F;background:#FCF6E9}
+.verdict.low{border-color:#2E7D5B;background:#EFF7F3}
+.kv{margin:14px 0 0;padding:0;border-top:1px dashed #E1EAEF}
+.kv div{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px dashed #EDF3F6;font-size:11.5px}
+.kv dt{color:#8A9BA7;margin:0}
+.kv dd{margin:0;color:#31505F;font-variant-numeric:tabular-nums;text-align:right}
+.thr{margin-top:12px}
+.thr label{display:flex;justify-content:space-between;font-size:11.5px;color:#7A8C99}
+.thr b{color:#16324A;font-variant-numeric:tabular-nums}
+.thr input{width:100%;margin-top:7px}
+.thr p{font-size:10px;color:#93A6B2;line-height:1.6;margin:5px 0 0}
+.actions{display:grid;grid-template-columns:1fr;gap:8px;margin-top:14px}
+.actions .btn{padding:11px 16px;font-size:13.5px}
+.disclaimer{font-size:10px;color:#A3B4BF;text-align:center;margin:10px 0 0;letter-spacing:.02em}
+
+/* 步骤 */
+.steps{list-style:none;display:grid;grid-template-columns:repeat(4,1fr);gap:9px;padding:0;margin:14px 0 0}
+.steps li{display:flex;align-items:center;gap:9px;background:#fff;border:1px solid #DCE6EB;border-radius:11px;padding:9px 11px;transition:.2s}
+.steps .n{font:700 10px/1 ui-monospace,monospace;color:#A3B4BF}
+.steps .txt{min-width:0}
+.steps b{display:block;font-size:12px;font-weight:600;line-height:1.3}
+.steps i{display:block;font-size:9.5px;color:#93A6B2;font-style:normal;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.steps .st{margin-left:auto;width:7px;height:7px;border-radius:50%;background:#D3DFE5;flex:none}
+.steps li.active{border-color:#1B6F8C;box-shadow:inset 0 0 0 1px #1B6F8C}
+.steps li.active .st{background:#1B6F8C;animation:pulse 1s infinite}
+.steps li.done .st{background:#2E7D5B}
+@keyframes pulse{0%,100%{opacity:1}50%{opacity:.25}}
+.notice{display:flex;gap:8px;margin:13px 0 0;font-size:11px;color:#8A9BA7;line-height:1.7}
+.notice::before{content:"";width:3px;background:#C9D7DF;border-radius:2px;flex:none}
+
+/* ============ 技术路线 ============ */
+.layers{display:grid;gap:9px}
+.layer{display:grid;grid-template-columns:112px 1fr;gap:9px}
+.layer-name{background:#16324A;color:#fff;border-radius:10px;display:grid;place-items:center;font-size:12.5px;font-weight:600;letter-spacing:.05em;padding:8px}
+.layer-body{display:flex;flex-wrap:wrap;gap:7px;background:#fff;border:1px solid #DCE6EB;border-radius:10px;padding:9px}
+.tag{font-size:11.5px;color:#31505F;background:#F1F6F8;border:1px solid #E1EAEF;border-radius:7px;padding:5px 9px;white-space:nowrap}
+.tag.key{background:#EDF3F6;border-color:#C9D7DF;color:#1B6F8C;font-weight:600}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:13px;margin-top:16px}
+.card{background:#fff;border:1px solid #DCE6EB;border-radius:14px;padding:17px;min-width:0}
+.card h4{font-size:13.5px;margin:0 0 9px;display:flex;align-items:center;gap:8px;font-weight:700}
+.card h4 .k{font:700 9px/1 ui-monospace,monospace;color:#1B6F8C;background:#EDF3F6;padding:3px 5px;border-radius:4px;letter-spacing:.06em}
+.card p{font-size:11.5px;color:#5A6B78;line-height:1.8;margin:0}
+.card ol{margin:0;padding-left:16px;font-size:11.5px;color:#5A6B78;line-height:1.85}
+.card ol b{color:#31505F}
+.formula{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;font-size:11px;color:#16324A;background:#F7FAFB;border:1px solid #E6EEF2;border-radius:6px;padding:6px 8px;margin:5px 0 0;white-space:nowrap;overflow-x:auto}
+.formula em{font-style:normal;color:#93A6B2;font-size:9.5px;margin-left:6px;font-family:inherit}
+
+/* ============ 数据 ============ */
+.split{display:flex;height:34px;border-radius:9px;overflow:hidden;border:1px solid #DCE6EB;background:#fff}
+.seg-train{background:#16324A;flex:4436}
+.seg-val{background:#3E93AB;flex:780}
+.seg-test{background:#B54A36;flex:624}
+.legend{list-style:none;display:grid;grid-template-columns:repeat(3,1fr);gap:12px;padding:0;margin:12px 0 0}
+.legend li{display:flex;align-items:baseline;gap:7px;font-size:11.5px;color:#5A6B78}
+.legend i{width:8px;height:8px;border-radius:2px;flex:none;transform:translateY(-1px)}
+.legend .c-train{background:#16324A}.legend .c-val{background:#3E93AB}.legend .c-test{background:#B54A36}
+.legend b{color:#16324A;font-weight:700;font-variant-numeric:tabular-nums}
+.legend span{color:#93A6B2}
+.tbl-wrap{overflow-x:auto;margin-top:18px;border:1px solid #DCE6EB;border-radius:12px;background:#fff}
+.tbl{width:100%;border-collapse:collapse;font-size:12.5px;min-width:560px}
+.tbl th{text-align:left;font-weight:600;color:#7A8C99;font-size:9.5px;letter-spacing:.1em;text-transform:uppercase;padding:11px 13px;border-bottom:1px solid #DCE6EB;background:#F9FBFC;white-space:nowrap}
+.tbl td{padding:12px 13px;border-bottom:1px solid #EDF3F6;color:#31505F;font-variant-numeric:tabular-nums}
+.tbl tr:last-child td{border-bottom:0}
+.tbl tr.hl td{background:#F2F8FA;color:#16324A;font-weight:700}
+.tbl .plan{font-weight:600;color:#16324A}
+.tbl-note{font-size:10.5px;color:#93A6B2;line-height:1.7;margin:10px 0 0}
+
+/* ============ 边界 ============ */
+.limits{display:grid;grid-template-columns:repeat(4,1fr);gap:13px}
+.limit{background:#fff;border:1px solid #DCE6EB;border-top:3px solid #B54A36;border-radius:12px;padding:15px}
+.limit b{display:block;font-size:13px;margin-bottom:6px}
+.limit p{font-size:11px;color:#5A6B78;line-height:1.75;margin:0}
+.closing{margin:22px 0 0;font-size:15px;font-weight:700;color:#16324A;display:flex;align-items:center;gap:10px}
+.closing::before{content:"";width:3px;height:18px;background:#B54A36;border-radius:2px}
+
+/* ============ 页脚 ============ */
+footer{border-top:1px solid #DCE6EB;padding:38px 0 52px;color:#7A8C99;font-size:11.5px}
+.foot-grid{display:grid;grid-template-columns:1.5fr 1fr 1.2fr;gap:30px}
+.foot-grid h5{font-size:10px;letter-spacing:.14em;color:#9AAEBA;margin:0 0 9px;text-transform:uppercase}
+.foot-grid p{margin:0;line-height:1.8}
+.foot-grid b{color:#31505F;font-weight:600}
+.foot-bottom{margin-top:28px;padding-top:16px;border-top:1px dashed #E1EAEF;display:flex;justify-content:space-between;gap:14px;font-size:10.5px;color:#A3B4BF;flex-wrap:wrap}
+
+/* 提示条 */
+.toast{
+  position:fixed;left:50%;bottom:28px;transform:translate(-50%,16px);
+  background:#16324A;color:#fff;font-size:12.5px;padding:10px 16px;border-radius:9px;
+  opacity:0;pointer-events:none;transition:.25s;z-index:99;max-width:86vw;text-align:center;
+}
+.toast.show{opacity:1;transform:translate(-50%,0)}
+
+/* ============ 响应式 ============ */
+@media (max-width:980px){
+  .bench{grid-template-columns:1fr 1fr}
+  .result{grid-column:1/-1}
+  .hero{gap:36px}
+  .grid3{grid-template-columns:1fr 1fr}
+}
+@media (max-width:900px){
+  nav{display:none}
+  .badge{margin-left:auto}
+  .hero{grid-template-columns:1fr;padding-top:44px;padding-bottom:36px}
+  .stats{max-width:520px}
+  .sec-head{flex-direction:column;align-items:flex-start;gap:10px}
+  .sec-sub{max-width:none}
+  .limits{grid-template-columns:1fr 1fr}
+  .foot-grid{grid-template-columns:1fr 1fr}
+}
+@media (max-width:380px){
+  .formula{font-size:9.6px}
+  .formula em{font-size:9px}
+}
+@media (max-width:720px){
+  .wrap{padding-left:16px;padding-right:16px}
+  .topbar .wrap{height:60px;gap:12px}
+  .badge{font-size:10px;padding:4px 8px}
+  .bench{grid-template-columns:1fr}
+  .result{grid-column:auto}
+  .steps{grid-template-columns:1fr 1fr}
+  .grid3{grid-template-columns:1fr}
+  .layer{grid-template-columns:82px 1fr}
+  .limits{grid-template-columns:1fr}
+  .legend{grid-template-columns:1fr;gap:7px}
+  .foot-grid{grid-template-columns:1fr;gap:18px}
+  .stats{grid-template-columns:1fr 1fr}
+  .stat{padding:16px 14px}
+  .stat b{font-size:26px}
+  .prob-num{font-size:46px}
+}
+@media (prefers-reduced-motion:reduce){
+  *{animation-duration:.001ms!important;transition-duration:.001ms!important}
+  html{scroll-behavior:auto}
+}
+</style>
+</head>
+<body>
+
+<header class="topbar">
+  <div class="wrap">
+    <a class="brand" href="#top">
+      <span class="mark">CXR</span>
+      <span><b>胸片预筛</b><i>ChestScreen · Demo</i></span>
+    </a>
+    <nav>
+      <a href="#bench">筛查工作台</a>
+      <a href="#tech">技术路线</a>
+      <a href="#data">数据与指标</a>
+      <a href="#limits">边界</a>
+    </nav>
+    <span class="badge">非临床 · 结果模拟</span>
+  </div>
+</header>
+
+<main>
+
+<!-- ===== Hero ===== -->
+<section class="hero wrap" id="top">
+  <div class="hero-copy">
+    <p class="eyebrow">河北北方学院 · 智能科学与技术导论 · 综合设计作业</p>
+    <h1>肺炎胸片<br><em>辅助筛查</em>系统</h1>
+    <p class="kicker">基于 ResNet-50 两阶段迁移学习</p>
+    <p class="lead">把可疑的胸片排到医生面前，而不是替医生下结论。系统输出肺炎概率与热力图，把中间地带的样本标成“建议复核”，判断权与责任始终在医师。</p>
+    <div class="chips">
+      <span class="chip">小样本</span>
+      <span class="chip">可解释</span>
+      <span class="chip">轻量化</span>
+      <span class="chip">CPU 1–2 秒</span>
+    </div>
+    <div class="cta">
+      <a class="btn primary" href="#bench">进入筛查工作台</a>
+      <a class="btn ghost" href="#tech">看技术路线</a>
+    </div>
+  </div>
+  <div class="stats">
+    <div class="stat"><b>74<span>万</span></b><p>2019 年五岁以下儿童肺炎死亡人数</p><i>WHO</i></div>
+    <div class="stat"><b>14<span>%</span></b><p>占该年龄段全部死亡，1–5 岁达 22%</p><i>WHO</i></div>
+    <div class="stat"><b>110<span>+</span></b><p>已批准的深度学习三类独立软件</p><i>NMPA · 2025.10</i></div>
+    <div class="stat"><b>1–2<span>s</span></b><p>CPU 单张推理时间（设计目标）</p><i>ResNet-50</i></div>
+  </div>
+</section>
+
+<!-- ===== 工作台 ===== -->
+<section class="block wrap" id="bench">
+  <div class="sec-head">
+    <div>
+      <p class="sec-idx">01 / 工作台</p>
+      <h2>一张胸片，走完一条链路</h2>
+    </div>
+    <p class="sec-sub">上传或选择样例，依次查看原图、预处理与热力图。所有计算都在浏览器本地完成，图片不会上传。</p>
+  </div>
+
+  <div class="bench">
+    <!-- 输入 -->
+    <aside class="panel">
+      <div class="panel-head"><span class="idx">01</span><h3>影像输入</h3></div>
+      <label class="drop" id="drop">
+        <input type="file" id="file" accept="image/*" hidden>
+        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="#1B6F8C" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 16V4m0 0 4 4m-4-4-4 4"/><path d="M4 16v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/>
+        </svg>
+        <b>拖入或点击上传胸片</b>
+        <span>JPG / PNG · 单张 · 建议正位片</span>
+      </label>
+      <div class="samples">
+        <button type="button" class="sample" data-sample="normal"><span class="dot"></span><span><b>样例 A</b><small>正常倾向 · 程序绘制</small></span></button>
+        <button type="button" class="sample op" data-sample="opacity"><span class="dot"></span><span><b>样例 B</b><small>渗出影倾向 · 程序绘制</small></span></button>
+      </div>
+      <p class="filemeta" id="filemeta">未选择文件 · 本地处理</p>
+      <p class="tip"><b>说明</b>　两个样例是程序绘制的示意图，不是真实病例；上传任意图片也可体验流程。</p>
+      <dl class="run-info">
+        <div><dt>影像尺寸</dt><dd id="imgSize">—</dd></div>
+        <div><dt>数据去向</dt><dd>仅本机</dd></div>
+        <div><dt>推理方式</dt><dd>前端模拟</dd></div>
+      </dl>
+    </aside>
+
+    <!-- 视图 -->
+    <section class="panel">
+      <div class="panel-head">
+        <span class="idx">02</span><h3>影像视图</h3>
+        <div class="tabs" role="tablist">
+          <button type="button" class="tab is-on" data-view="raw" role="tab" aria-selected="true">原图</button>
+          <button type="button" class="tab" data-view="prep" role="tab" aria-selected="false">预处理</button>
+          <button type="button" class="tab" data-view="cam" role="tab" aria-selected="false">热力图</button>
+        </div>
+      </div>
+      <div class="stage" id="stage">
+        <canvas id="cv" width="640" height="640"></canvas>
+        <canvas id="hm" width="640" height="640"></canvas>
+        <div class="scan"></div>
+        <div class="empty" id="empty">
+          <svg width="52" height="58" viewBox="0 0 54 60" fill="none" stroke="#2E4454" stroke-width="1.5" stroke-linecap="round">
+            <path d="M27 5v19"/><path d="M25 15c-8 2-14 10-16 21-1 8 2 13 8 14 5 1 8-3 9-9l1-15"/>
+            <path d="M29 15c8 2 14 10 16 21 1 8-2 13-8 14-5 1-8-3-9-9l-1-15"/>
+          </svg>
+          <p>尚未载入影像</p>
+          <span>上传胸片，或选择下方样例</span>
+        </div>
+        <span class="stage-tag hide" id="stageTag">DEMO</span>
+      </div>
+      <div class="stage-foot">
+        <label class="alpha" for="alpha"><span>热力图透明度</span><input type="range" id="alpha" min="0" max="100" value="65"></label>
+        <span class="meta" id="meta">224 × 224 × 3</span>
+      </div>
+    </section>
+
+    <!-- 结果 -->
+    <aside class="panel result">
+      <div class="panel-head"><span class="idx">03</span><h3>筛查结果</h3><span class="mini">模拟输出</span></div>
+      <div class="prob"><span class="prob-num" id="prob">—</span><span class="prob-pct" id="pct"></span></div>
+      <p class="prob-label">肺炎概率 / PROBABILITY</p>
+      <div class="gauge"><div class="gauge-fill" id="fill"></div><div class="gauge-mark" id="mark"></div></div>
+      <div class="scale"><span>0</span><span>0.5</span><span>1</span></div>
+      <div class="verdict" id="verdict"><b>等待筛查</b><span>载入影像后点击“开始筛查”。</span></div>
+      <dl class="kv">
+        <div><dt>模型版本</dt><dd>ResNet-50 · demo</dd></div>
+        <div><dt>推理耗时</dt><dd id="kvTime">—</dd></div>
+        <div><dt>病例编号</dt><dd id="kvId">—</dd></div>
+      </dl>
+      <div class="thr">
+        <label for="thr">判定阈值 <b id="thrVal">0.45</b></label>
+        <input type="range" id="thr" min="20" max="80" step="1" value="45">
+        <p>阈值越低，召回越高、误报越多。筛查场景宁可多看几张。</p>
+      </div>
+      <div class="actions">
+        <button type="button" class="btn primary" id="run" disabled>开始筛查</button>
+        <button type="button" class="btn ghost" id="report" disabled>导出报告</button>
+      </div>
+      <p class="disclaimer">辅助筛查结果，不作为诊断依据。</p>
+    </aside>
+  </div>
+
+  <ol class="steps" id="steps">
+    <li><span class="n">01</span><span class="txt"><b>格式校验</b><i>JPG / PNG · 单张</i></span><span class="st"></span></li>
+    <li><span class="n">02</span><span class="txt"><b>预处理</b><i>去黑边 · CLAHE · 224</i></span><span class="st"></span></li>
+    <li><span class="n">03</span><span class="txt"><b>前向推理</b><i>ResNet-50 · 二分类</i></span><span class="st"></span></li>
+    <li><span class="n">04</span><span class="txt"><b>热力图</b><i>Grad-CAM · 建议复核</i></span><span class="st"></span></li>
+  </ol>
+  <p class="notice">本页不连接任何模型服务：概率与热力图均由前端脚本模拟生成，只用于展示交互与流程；任何结果都不构成医学判断。</p>
+</section>
+
+<!-- ===== 技术路线 ===== -->
+<section class="block wrap" id="tech">
+  <div class="sec-head">
+    <div>
+      <p class="sec-idx">02 / 技术路线</p>
+      <h2>五层架构，换模型不动前端</h2>
+    </div>
+    <p class="sec-sub">数据、预处理、模型、服务、应用各管一段。要做四组对照，只需替换模型层的权重。</p>
+  </div>
+
+  <div class="layers">
+    <div class="layer"><div class="layer-name">应用层</div><div class="layer-body"><span class="tag">影像上传</span><span class="tag">结果页</span><span class="tag">热力图</span><span class="tag">报告导出</span><span class="tag">历史记录</span></div></div>
+    <div class="layer"><div class="layer-name">服务层</div><div class="layer-body"><span class="tag">推理接口 FastAPI</span><span class="tag">模型版本</span><span class="tag">调用日志</span><span class="tag">数据脱敏</span></div></div>
+    <div class="layer"><div class="layer-name">模型层</div><div class="layer-body"><span class="tag key">ResNet-50 迁移学习</span><span class="tag">二分类头</span><span class="tag">Grad-CAM</span><span class="tag">阈值策略</span></div></div>
+    <div class="layer"><div class="layer-name">预处理层</div><div class="layer-body"><span class="tag">去黑边</span><span class="tag">CLAHE</span><span class="tag">归一化 224</span><span class="tag">标准化</span><span class="tag">数据增强</span></div></div>
+    <div class="layer"><div class="layer-name">数据层</div><div class="layer-body"><span class="tag">Kaggle 儿科 5,863 张</span><span class="tag">ChestX-ray14 扩展</span><span class="tag">院内脱敏影像</span></div></div>
+  </div>
+
+  <div class="grid3">
+    <div class="card">
+      <h4><span class="k">01</span>两阶段迁移</h4>
+      <ol>
+        <li><b>冻结主干</b>：用 ImageNet 权重当固定特征提取器，只训分类头，学习率 1e-3，约 5 轮。</li>
+        <li><b>解冻后段</b>：解冻 ResNet 后两个 stage，学习率降到 1e-4，早停 patience = 5。</li>
+      </ol>
+      <p style="margin-top:8px">几千张图从零训 50 层网络必然过拟合；预训练权重提供了与任务无关的边缘、纹理滤波器。</p>
+    </div>
+    <div class="card">
+      <h4><span class="k">02</span>四个公式</h4>
+      <div class="formula">y = Σm Σn x(i+m,j+n)·w(m,n) + b<em>卷积</em></div>
+      <div class="formula">f(x) = max(0, x)<em>ReLU</em></div>
+      <div class="formula">pc = exp(zc) / Σk exp(zk)<em>Softmax</em></div>
+      <div class="formula">L = −[α·y·ln p + (1−y)·ln(1−p)]<em>带权交叉熵</em></div>
+    </div>
+    <div class="card">
+      <h4><span class="k">03</span>Grad-CAM</h4>
+      <p>不改变模型，只做事后解释：取最后一个卷积块的特征图，对类别输出求梯度并全局平均得到通道权重，加权求和后经 ReLU 上采样，叠回原图。</p>
+      <p style="margin-top:8px">热图落在肺野之外（引流管、衣物标记、电极线）时，说明模型学到了伪相关，该片应标为“不可信”，而不是照常给概率。</p>
+    </div>
+  </div>
+</section>
+
+<!-- ===== 数据与指标 ===== -->
+<section class="block wrap" id="data">
+  <div class="sec-head">
+    <div>
+      <p class="sec-idx">03 / 数据与指标</p>
+      <h2>数据不大，指标要看得懂</h2>
+    </div>
+    <p class="sec-sub">主实验用 5,863 张儿科胸片做二分类；测试集 624 张全程不动，只用于最终评估。</p>
+  </div>
+
+  <div class="split" aria-hidden="true"><div class="seg-train"></div><div class="seg-val"></div><div class="seg-test"></div></div>
+  <ul class="legend">
+    <li><i class="c-train"></i><b>训练集 4,436</b><span>施加增强</span></li>
+    <li><i class="c-val"></i><b>验证集 780</b><span>分层 15%，不增强</span></li>
+    <li><i class="c-test"></i><b>测试集 624</b><span>保持原始划分</span></li>
+  </ul>
+
+  <div class="tbl-wrap">
+    <table class="tbl">
+      <thead>
+        <tr><th>方案</th><th>准确率</th><th>召回率</th><th>F1</th><th>AUC</th><th>定位</th></tr>
+      </thead>
+      <tbody>
+        <tr><td class="plan">A 小型 CNN 从零训练</td><td>78–82%</td><td>80–85%</td><td>0.80–0.84</td><td>0.85–0.88</td><td>下界对照</td></tr>
+        <tr><td class="plan">B ResNet-50 冻结</td><td>84–87%</td><td>90–93%</td><td>0.86–0.89</td><td>0.88–0.91</td><td>借特征</td></tr>
+        <tr class="hl"><td class="plan">C ResNet-50 微调</td><td>86–90%</td><td>≥92%</td><td>0.88–0.92</td><td>0.92–0.95</td><td>主方案</td></tr>
+        <tr><td class="plan">D C + 测试时增强</td><td>+0.5–1.5</td><td>持平</td><td>0.89–0.93</td><td>0.93–0.96</td><td>代价 ×5</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p class="tbl-note">表中数值为本项目的设计目标，不是实测结果；文献参考：单模型准确率 84.8%–86.8%，多模型集成 AUC 95.21。</p>
+</section>
+
+<!-- ===== 边界 ===== -->
+<section class="block wrap" id="limits">
+  <div class="sec-head">
+    <div>
+      <p class="sec-idx">04 / 边界</p>
+      <h2>四个没解决的问题</h2>
+    </div>
+    <p class="sec-sub">这些不是可以绕过的细节，而是决定这套系统能走多远的关键条件。</p>
+  </div>
+  <div class="limits">
+    <div class="limit"><b>单中心、儿科人群</b><p>成人片、其他医院设备的片子未验证；换设备、换人群，灰度分布与体位习惯都变了。</p></div>
+    <div class="limit"><b>标签有噪声</b><p>标签来自报告文本挖掘，约一成可疑；在噪声标签上训练，性能上限会被压低。</p></div>
+    <div class="limit"><b>划分无法按病人隔离</b><p>数据集未提供病人编号，同一病人的多张片子可能跨集合，指标偏乐观。</p></div>
+    <div class="limit"><b>未经临床验证</b><p>全部为离线仿真，不能作为任何实际诊疗的依据；责任主体始终是医师。</p></div>
+  </div>
+  <p class="closing">先解决能解决的，把不能解决的写在纸面上。</p>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <div class="foot-grid">
+      <div>
+        <h5>项目</h5>
+        <p><b>基于迁移学习的肺炎胸片辅助筛查系统</b><br>河北北方学院 ·《智能科学与技术导论》综合设计作业</p>
+      </div>
+      <div>
+        <h5>小组分工</h5>
+        <p>邢佳辉　负责人 · 主讲<br>李哲瀚　需求分析 · 方案设计<br>肖金涵　原理撰写 · PPT 制作</p>
+      </div>
+      <div>
+        <h5>声明</h5>
+        <p>本站为课程作业的前端演示，推理结果为程序模拟，未使用真实病例，不构成任何医学诊断依据。</p>
+      </div>
+    </div>
+    <div class="foot-bottom">
+      <span>© 2026 课程演示 · 非临床使用</span>
+      <span>ResNet-50 · Grad-CAM · 两阶段迁移</span>
+    </div>
+  </div>
+</footer>
+
+<div class="toast" id="toast"></div>
+
+<script>
+/* ================= 基础工具 ================= */
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+const clamp = (v, a, b) => Math.min(b, Math.max(a, v));
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = a + 0x6D2B79F5 | 0;
+    let t = Math.imul(a ^ a >>> 15, 1 | a);
+    t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t;
+    return ((t ^ t >>> 14) >>> 0) / 4294967296;
+  };
+}
+
+/* ================= 状态 ================= */
+const state = {
+  hasImage: false,
+  prob: null,
+  thr: 0.45,
+  alpha: 0.65,
+  view: 'raw',
+  running: false,
+  source: null,
+  name: '',
+  latency: null,
+  caseId: ''
+};
+
+const cv = $('#cv'), ctx = cv.getContext('2d');
+const hm = $('#hm'), hctx = hm.getContext('2d');
+const base = document.createElement('canvas');
+base.width = 640; base.height = 640;
+const bctx = base.getContext('2d');
+
+/* ================= 样例绘制（示意图，非真实病例） ================= */
+function makeSample(kind) {
+  const rnd = mulberry32(kind === 'normal' ? 7 : 19);
+  bctx.setTransform(1, 0, 0, 1, 0, 0);
+  bctx.clearRect(0, 0, 640, 640);
+
+  /* 背景 */
+  const bg = bctx.createRadialGradient(320, 300, 60, 320, 320, 470);
+  bg.addColorStop(0, '#0F141A');
+  bg.addColorStop(1, '#04060A');
+  bctx.fillStyle = bg;
+  bctx.fillRect(0, 0, 640, 640);
+
+  /* 胸廓 */
+  bctx.save();
+  bctx.beginPath();
+  bctx.moveTo(146, 96);
+  bctx.bezierCurveTo(104, 150, 96, 300, 112, 420);
+  bctx.bezierCurveTo(126, 520, 200, 580, 320, 584);
+  bctx.bezierCurveTo(440, 580, 514, 520, 528, 420);
+  bctx.bezierCurveTo(544, 300, 536, 150, 494, 96);
+  bctx.bezierCurveTo(430, 62, 210, 62, 146, 96);
+  bctx.closePath();
+  const body = bctx.createLinearGradient(0, 60, 0, 600);
+  body.addColorStop(0, '#5C6672');
+  body.addColorStop(1, '#3F4854');
+  bctx.fillStyle = body;
+  bctx.fill();
+  bctx.clip();
+
+  /* 纵隔软组织 */
+  const med = bctx.createLinearGradient(250, 0, 390, 0);
+  med.addColorStop(0, 'rgba(140,150,162,0)');
+  med.addColorStop(0.5, 'rgba(150,160,172,0.5)');
+  med.addColorStop(1, 'rgba(140,150,162,0)');
+  bctx.fillStyle = med;
+  bctx.fillRect(240, 130, 160, 380);
+
+  /* 肺野 */
+  function lung(cx, cy, rx, ry, rot) {
+    bctx.save();
+    bctx.translate(cx, cy);
+    bctx.rotate(rot);
+    const g = bctx.createRadialGradient(0, -30, 10, 0, 0, Math.max(rx, ry));
+    g.addColorStop(0, '#333B44');
+    g.addColorStop(0.6, '#232A31');
+    g.addColorStop(1, '#151A20');
+    bctx.beginPath();
+    bctx.ellipse(0, 0, rx, ry, 0, 0, Math.PI * 2);
+    bctx.fillStyle = g;
+    bctx.fill();
+    bctx.restore();
+  }
+  lung(216, 318, 100, 178, -0.05);
+  lung(424, 318, 100, 178, 0.05);
+
+  /* 肺纹理 */
+  bctx.strokeStyle = 'rgba(195,205,216,0.10)';
+  bctx.lineWidth = 1.5;
+  bctx.filter = 'blur(0.7px)';
+  const vessels = [
+    [318, 340, 238, 268], [318, 356, 226, 326], [318, 378, 250, 404], [320, 404, 268, 462],
+    [322, 340, 402, 268], [322, 356, 414, 326], [322, 378, 390, 404], [320, 404, 372, 462]
+  ];
+  vessels.forEach(function (v) {
+    bctx.beginPath();
+    bctx.moveTo(318, 342);
+    bctx.quadraticCurveTo((318 + v[2]) / 2, v[1] - 8, v[2], v[3]);
+    bctx.stroke();
+  });
+  bctx.filter = 'none';
+
+  /* 心影 */
+  bctx.save();
+  bctx.beginPath();
+  bctx.ellipse(356, 404, 66, 94, -0.26, 0, Math.PI * 2);
+  const hg = bctx.createRadialGradient(350, 392, 8, 356, 404, 96);
+  hg.addColorStop(0, 'rgba(228,234,242,0.26)');
+  hg.addColorStop(1, 'rgba(208,216,226,0.16)');
+  bctx.fillStyle = hg;
+  bctx.fill();
+  bctx.restore();
+
+  /* 膈面 */
+  bctx.filter = 'blur(3px)';
+  bctx.fillStyle = 'rgba(228,234,240,0.20)';
+  bctx.beginPath();
+  bctx.moveTo(110, 470);
+  bctx.quadraticCurveTo(215, 412, 320, 466);
+  bctx.quadraticCurveTo(425, 412, 530, 470);
+  bctx.lineTo(530, 610);
+  bctx.lineTo(110, 610);
+  bctx.closePath();
+  bctx.fill();
+  bctx.filter = 'none';
+  bctx.strokeStyle = 'rgba(240,246,252,0.30)';
+  bctx.lineWidth = 2.2;
+  bctx.beginPath();
+  bctx.moveTo(122, 472);
+  bctx.quadraticCurveTo(218, 416, 320, 468);
+  bctx.quadraticCurveTo(422, 416, 518, 472);
+  bctx.stroke();
+
+  /* 肋骨 */
+  for (let i = 0; i < 10; i++) {
+    const y = 168 + i * 34;
+    const a = Math.max(0.06, 0.36 - i * 0.028);
+    bctx.strokeStyle = 'rgba(250,252,255,' + a.toFixed(3) + ')';
+    bctx.lineWidth = 5.4;
+    bctx.lineCap = 'round';
+    bctx.beginPath();
+    bctx.moveTo(318, y + 6);
+    bctx.quadraticCurveTo(205, y - 22, 124, y + 30);
+    bctx.stroke();
+    bctx.beginPath();
+    bctx.moveTo(318, y + 6);
+    bctx.quadraticCurveTo(433, y - 22, 516, y + 30);
+    bctx.stroke();
+  }
+
+  /* 脊柱 */
+  for (let i = 0; i < 9; i++) {
+    bctx.fillStyle = 'rgba(244,248,252,0.16)';
+    bctx.fillRect(308, 150 + i * 44, 24, 32);
+  }
+
+  /* 锁骨 */
+  bctx.strokeStyle = 'rgba(250,252,255,0.28)';
+  bctx.lineWidth = 8;
+  bctx.beginPath();
+  bctx.moveTo(318, 142);
+  bctx.quadraticCurveTo(228, 120, 150, 164);
+  bctx.stroke();
+  bctx.beginPath();
+  bctx.moveTo(318, 142);
+  bctx.quadraticCurveTo(412, 120, 490, 164);
+  bctx.stroke();
+
+  /* 渗出影（仅样例 B） */
+  if (kind === 'opacity') {
+    bctx.filter = 'blur(13px)';
+    const spots = [[240, 404, 88, 0.26], [292, 452, 62, 0.17], [212, 338, 48, 0.13]];
+    spots.forEach(function (s) {
+      const g = bctx.createRadialGradient(s[0], s[1], 2, s[0], s[1], s[2]);
+      g.addColorStop(0, 'rgba(252,254,255,' + s[3] + ')');
+      g.addColorStop(0.55, 'rgba(244,248,252,' + (s[3] * 0.55).toFixed(3) + ')');
+      g.addColorStop(1, 'rgba(244,248,252,0)');
+      bctx.fillStyle = g;
+      bctx.beginPath();
+      bctx.arc(s[0], s[1], s[2], 0, Math.PI * 2);
+      bctx.fill();
+    });
+    bctx.filter = 'none';
+  }
+
+  bctx.restore();
+
+  /* 整体柔化，接近胶片观感 */
+  bctx.filter = 'blur(1.4px)';
+  bctx.drawImage(base, 0, 0);
+  bctx.filter = 'none';
+
+  /* 噪点 */
+  for (let i = 0; i < 11000; i++) {
+    const x = rnd() * 640, y = rnd() * 640, a = rnd() * 0.045;
+    bctx.fillStyle = 'rgba(255,255,255,' + a.toFixed(3) + ')';
+    bctx.fillRect(x, y, 1.2, 1.2);
+  }
+
+  /* 晕影 */
+  const vig = bctx.createRadialGradient(320, 330, 200, 320, 330, 460);
+  vig.addColorStop(0, 'rgba(0,0,0,0)');
+  vig.addColorStop(1, 'rgba(0,0,0,0.72)');
+  bctx.fillStyle = vig;
+  bctx.fillRect(0, 0, 640, 640);
+
+  /* 左右标记 */
+  bctx.fillStyle = 'rgba(255,255,255,0.30)';
+  bctx.font = '600 17px ui-monospace, monospace';
+  bctx.fillText('R', 34, 52);
+  bctx.fillText('L', 592, 52);
+}
+
+/* ================= 影像渲染 ================= */
+function drawCover(image) {
+  const s = Math.max(640 / image.width, 640 / image.height);
+  const w = image.width * s, h = image.height * s;
+  bctx.setTransform(1, 0, 0, 1, 0, 0);
+  bctx.fillStyle = '#080B0F';
+  bctx.fillRect(0, 0, 640, 640);
+  bctx.drawImage(image, (640 - w) / 2, (640 - h) / 2, w, h);
+}
+
+function renderView() {
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.clearRect(0, 0, 640, 640);
+  if (state.hasImage) {
+    ctx.drawImage(base, 0, 0);
+    if (state.view === 'prep') {
+      const data = ctx.getImageData(0, 0, 640, 640);
+      const p = data.data;
+      for (let i = 0; i < p.length; i += 4) {
+        let v = 0.299 * p[i] + 0.587 * p[i + 1] + 0.114 * p[i + 2];
+        v = (v - 118) * 1.22 + 124;
+        v = clamp(v, 0, 255);
+        p[i] = p[i + 1] = p[i + 2] = v;
+      }
+      ctx.putImageData(data, 0, 0);
+    }
+  }
+  hm.style.opacity = (state.hasImage && state.view === 'cam') ? state.alpha : 0;
+}
+
+/* ================= 热力图 ================= */
+const STOPS = [
+  [0.00, [0, 0, 0, 0]],
+  [0.16, [28, 70, 160, 30]],
+  [0.36, [0, 150, 190, 105]],
+  [0.56, [80, 200, 140, 150]],
+  [0.76, [245, 205, 70, 185]],
+  [1.00, [225, 62, 40, 200]]
+];
+
+function colormap(v) {
+  v = clamp(v, 0, 1);
+  for (let i = 1; i < STOPS.length; i++) {
+    if (v <= STOPS[i][0]) {
+      const t0 = STOPS[i - 1][0], c0 = STOPS[i - 1][1];
+      const t1 = STOPS[i][0], c1 = STOPS[i][1];
+      const k = (v - t0) / (t1 - t0 || 1);
+      return c0.map((c, j) => Math.round(c + (c1[j] - c) * k));
+    }
+  }
+  return STOPS[STOPS.length - 1][1];
+}
+
+function heatSpots(p) {
+  if (p >= 0.6) {
+    return [
+      { x: 0.365, y: 0.625, r: 0.104, w: 0.80 },
+      { x: 0.315, y: 0.540, r: 0.074, w: 0.36 },
+      { x: 0.445, y: 0.690, r: 0.070, w: 0.28 },
+      { x: 0.300, y: 0.680, r: 0.062, w: 0.18 }
+    ];
+  }
+  if (p <= 0.4) {
+    return [
+      { x: 0.33, y: 0.60, r: 0.145, w: 0.18 },
+      { x: 0.67, y: 0.60, r: 0.145, w: 0.18 },
+      { x: 0.50, y: 0.50, r: 0.200, w: 0.08 }
+    ];
+  }
+  return [
+    { x: 0.365, y: 0.625, r: 0.103, w: 0.46 },
+    { x: 0.635, y: 0.585, r: 0.082, w: 0.28 }
+  ];
+}
+
+function drawHeat(p) {
+  const W = 160, H = 160;
+  const off = document.createElement('canvas');
+  off.width = W; off.height = H;
+  const octx = off.getContext('2d');
+  const img = octx.createImageData(W, H);
+  const spots = heatSpots(p);
+  for (let y = 0; y < H; y++) {
+    for (let x = 0; x < W; x++) {
+      let v = 0;
+      for (let s = 0; s < spots.length; s++) {
+        const sp = spots[s];
+        const dx = (x / W - sp.x);
+        const dy = (y / H - sp.y);
+        const d2 = (dx * dx + dy * dy) / (2 * sp.r * sp.r);
+        v += sp.w * Math.exp(-d2);
+      }
+      const c = colormap(Math.pow(Math.min(1, v), 1.15));
+      const i = (y * W + x) * 4;
+      img.data[i] = c[0];
+      img.data[i + 1] = c[1];
+      img.data[i + 2] = c[2];
+      img.data[i + 3] = c[3];
+    }
+  }
+  octx.putImageData(img, 0, 0);
+  hctx.clearRect(0, 0, 640, 640);
+  hctx.imageSmoothingEnabled = true;
+  hctx.drawImage(off, 0, 0, 640, 640);
+}
+
+/* ================= 概率模拟 ================= */
+function hashProb() {
+  const d = bctx.getImageData(0, 0, 640, 640).data;
+  let h = 2166136261;
+  for (let i = 0; i < d.length; i += 997) {
+    h ^= d[i];
+    h = Math.imul(h, 16777619);
+  }
+  const u = ((h >>> 0) % 1000) / 1000;
+  return 0.12 + u * 0.76;
+}
+
+/* ================= 结果渲染 ================= */
+function verdictOf(p, t) {
+  if (p >= t + 0.08) {
+    return { cls: 'high', title: '肺炎可能性较高', advice: '建议优先复核，尽快安排医师阅片。' };
+  }
+  if (p <= t - 0.08) {
+    return { cls: 'low', title: '未见明显异常', advice: '建议按常规流程复核，不排除早期病变。' };
+  }
+  return { cls: 'mid', title: '不确定区间', advice: '标记为“建议复核”，不强行给出结论。' };
+}
+
+function renderResult() {
+  const fill = $('#fill'), mark = $('#mark'), v = $('#verdict');
+  const p = state.prob, t = state.thr;
+  mark.style.left = (t * 100).toFixed(1) + '%';
+  $('#thrVal').textContent = t.toFixed(2);
+
+  if (p === null) {
+    $('#prob').classList.add('idle');
+    $('#prob').textContent = '待测';
+    $('#pct').textContent = '';
+    fill.style.width = '0%';
+    v.className = 'verdict';
+    v.innerHTML = '<b>等待筛查</b><span>载入影像后点击“开始筛查”。</span>';
+    return;
+  }
+
+  $('#prob').classList.remove('idle');
+  $('#prob').textContent = p.toFixed(2);
+  $('#pct').textContent = Math.round(p * 100) + '%';
+  fill.style.width = (p * 100).toFixed(1) + '%';
+
+  const r = verdictOf(p, t);
+  fill.style.background = r.cls === 'high' ? '#B54A36' : (r.cls === 'mid' ? '#B7791F' : '#2E7D5B');
+  v.className = 'verdict ' + r.cls;
+  v.innerHTML = '<b>' + r.title + '</b><span>' + r.advice + '</span>';
+}
+
+/* ================= 流程 ================= */
+function setSteps(index) {
+  $$('.steps li').forEach(function (li, i) {
+    li.classList.toggle('active', i === index);
+    li.classList.toggle('done', i < index);
+  });
+}
+
+function resetResult() {
+  state.prob = null;
+  state.latency = null;
+  state.caseId = '';
+  $('#kvTime').textContent = '—';
+  $('#kvId').textContent = '—';
+  $('#report').disabled = true;
+  $('#run').textContent = '开始筛查';
+  $$('.steps li').forEach(function (li) { li.classList.remove('active', 'done'); });
+  hctx.clearRect(0, 0, 640, 640);
+  renderResult();
+}
+
+function onImageReady(name, tag, size) {
+  state.hasImage = true;
+  state.name = name;
+  $('#empty').classList.add('hide');
+  $('#stageTag').classList.remove('hide');
+  $('#stageTag').textContent = tag;
+  $('#imgSize').textContent = size || '—';
+  $('#filemeta').textContent = name + ' · 本地处理';
+  $('#run').disabled = false;
+  resetResult();
+  setView('raw');
+}
+
+async function run() {
+  if (!state.hasImage || state.running) return;
+  state.running = true;
+  $('#run').disabled = true;
+  $('#report').disabled = true;
+  $('#stage').classList.add('is-running');
+  $$('.steps li').forEach(function (li) { li.classList.remove('active', 'done'); });
+
+  const items = $$('.steps li');
+  for (let i = 0; i < items.length; i++) {
+    items[i].classList.add('active');
+    await sleep(i === 2 ? 540 : 360);
+    items[i].classList.remove('active');
+    items[i].classList.add('done');
+  }
+
+  state.prob = state.source === 'sample-normal' ? 0.27
+    : state.source === 'sample-opacity' ? 0.78
+    : hashProb();
+  state.latency = 0.9 + Math.random() * 0.7;
+  state.caseId = makeCaseId();
+
+  drawHeat(state.prob);
+  $('#stage').classList.remove('is-running');
+  $('#kvTime').textContent = state.latency.toFixed(1) + ' s（CPU）';
+  $('#kvId').textContent = state.caseId;
+  renderResult();
+  setView('cam');
+
+  state.running = false;
+  $('#run').disabled = false;
+  $('#report').disabled = false;
+  $('#run').textContent = '重新筛查';
+}
+
+function makeCaseId() {
+  const d = new Date();
+  const ymd = String(d.getFullYear()).slice(2)
+    + String(d.getMonth() + 1).padStart(2, '0')
+    + String(d.getDate()).padStart(2, '0');
+  const n = Math.floor(Math.random() * 900 + 100);
+  return 'DEMO-' + ymd + '-' + n;
+}
+
+/* ================= 视图切换 ================= */
+function setView(view) {
+  state.view = view;
+  $$('.tab').forEach(function (b) {
+    const on = b.dataset.view === view;
+    b.classList.toggle('is-on', on);
+    b.setAttribute('aria-selected', on ? 'true' : 'false');
+  });
+  renderView();
+}
+
+/* ================= 载入 ================= */
+function loadFile(file) {
+  if (!file) return;
+  if (file.type && !file.type.startsWith('image/')) {
+    toast('请选择 JPG / PNG 图片');
+    return;
+  }
+  const url = URL.createObjectURL(file);
+  const img = new Image();
+  img.onload = function () {
+    drawCover(img);
+    URL.revokeObjectURL(url);
+    state.source = 'upload';
+    onImageReady(file.name.length > 28 ? file.name.slice(0, 26) + '…' : file.name, 'DEMO · 已上传',
+      img.naturalWidth + ' × ' + img.naturalHeight);
+  };
+  img.onerror = function () {
+    URL.revokeObjectURL(url);
+    toast('图片读取失败，请换一张');
+  };
+  img.src = url;
+}
+
+function loadSample(kind) {
+  makeSample(kind);
+  state.source = kind === 'normal' ? 'sample-normal' : 'sample-opacity';
+  $$('.sample').forEach(function (b) {
+    b.classList.toggle('is-on', b.dataset.sample === kind);
+  });
+  onImageReady(kind === 'normal' ? '样例 A · 正常倾向' : '样例 B · 渗出影倾向',
+    kind === 'normal' ? 'DEMO · 样例 A' : 'DEMO · 样例 B', '640 × 640');
+  setTimeout(run, 220);
+}
+
+/* ================= 报告 ================= */
+function exportReport() {
+  if (state.prob === null) return;
+  const p = state.prob, t = state.thr;
+  const r = verdictOf(p, t);
+  const d = new Date();
+  const pad = n => String(n).padStart(2, '0');
+  const time = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate())
+    + ' ' + pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const lines = [
+    '肺炎胸片辅助筛查报告（课程演示）',
+    '────────────────────────────',
+    '病例编号：' + state.caseId,
+    '生成时间：' + time,
+    '影像来源：' + state.name,
+    '模型版本：ResNet-50 · 两阶段迁移 · demo',
+    '输入尺寸：224 × 224 × 3',
+    '────────────────────────────',
+    '肺炎概率：' + p.toFixed(2) + '（' + Math.round(p * 100) + '%）',
+    '判定阈值：' + t.toFixed(2),
+    '判定结果：' + r.title,
+    '处理建议：' + r.advice,
+    '推理耗时：' + (state.latency ? state.latency.toFixed(1) + ' s（CPU）' : '—'),
+    '────────────────────────────',
+    '说明：本报告来自《智能科学与技术导论》课程作业的前端演示，',
+    '推理结果为程序模拟，未使用真实病例，不构成任何医学诊断依据。'
+  ];
+  const blob = new Blob(['\ufeff' + lines.join('\r\n')], { type: 'text/plain;charset=utf-8' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = '肺炎胸片筛查报告-' + state.caseId + '.txt';
+  document.body.appendChild(a);
+  a.click();
+  document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(a.href); }, 1200);
+  toast('报告已导出（演示数据）');
+}
+
+let toastTimer = null;
+function toast(msg) {
+  const el = $('#toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(function () { el.classList.remove('show'); }, 2200);
+}
+
+/* ================= 事件绑定 ================= */
+$('#file').addEventListener('change', function (e) {
+  loadFile(e.target.files && e.target.files[0]);
+});
+
+const drop = $('#drop');
+['dragenter', 'dragover'].forEach(function (ev) {
+  drop.addEventListener(ev, function (e) {
+    e.preventDefault();
+    drop.classList.add('over');
+  });
+});
+['dragleave', 'drop'].forEach(function (ev) {
+  drop.addEventListener(ev, function (e) {
+    e.preventDefault();
+    drop.classList.remove('over');
+  });
+});
+drop.addEventListener('drop', function (e) {
+  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+  loadFile(f);
+});
+
+/* 拖到投放区以外时不触发浏览器默认打开文件 */
+['dragover', 'drop'].forEach(function (ev) {
+  document.addEventListener(ev, function (e) {
+    if (!drop.contains(e.target)) e.preventDefault();
+  });
+});
+
+$$('.sample').forEach(function (b) {
+  b.addEventListener('click', function () { loadSample(b.dataset.sample); });
+});
+
+$$('.tab').forEach(function (b) {
+  b.addEventListener('click', function () { setView(b.dataset.view); });
+});
+
+$('#alpha').addEventListener('input', function (e) {
+  state.alpha = Number(e.target.value) / 100;
+  if (state.view === 'cam') hm.style.opacity = state.alpha;
+});
+
+$('#thr').addEventListener('input', function (e) {
+  state.thr = Number(e.target.value) / 100;
+  renderResult();
+});
+
+$('#run').addEventListener('click', run);
+$('#report').addEventListener('click', exportReport);
+
+/* 初始 */
+renderResult();
+renderView();
+</script>
+</body>
+</html>
